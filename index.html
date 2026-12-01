@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Баг — питомец из твоих привычек</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#e8e5f1;--card:#f6f4fb;--ink:#1f1b33;--mute:#6b6683;--line:#cfcadf;--teal:#1f8a8a;--amber:#e9a622;--shell:#2f6f73;--body:#3c3a63;--bad:#b24a5a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#15132a;--card:#201d3b;--ink:#ece9fa;--mute:#9a95b8;--line:#37335c;--teal:#4fc3c0;--amber:#f4be4a;--shell:#4aa3a6;--body:#8d8ad6;--bad:#e27a8b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#15132a;--card:#201d3b;--ink:#ece9fa;--mute:#9a95b8;--line:#37335c;--teal:#4fc3c0;--amber:#f4be4a;--shell:#4aa3a6;--body:#8d8ad6;--bad:#e27a8b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Onest,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+h1{font:700 clamp(26px,5vw,40px)/1.1 Unbounded,system-ui,sans-serif;margin:0 0 6px}
+.lead{color:var(--mute);margin:0 0 22px;max-width:60ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.stage{font:500 13px Unbounded,sans-serif;color:var(--teal);margin:0}
+.name{font:700 22px Unbounded,sans-serif;margin:2px 0 0}
+svg.pet{width:100%;height:auto;max-height:300px;display:block}
+.bob{animation:bob var(--spd,2.4s) ease-in-out infinite;transform-origin:120px 190px}
+@keyframes bob{50%{transform:translateY(-6px) scale(1.01)}}
+@media (prefers-reduced-motion:reduce){.bob{animation:none}}
+.say{margin:8px 0 14px;min-height:3em}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:104px 1fr 34px;align-items:center;gap:8px;font-size:14px}
+.track{height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--teal);border-radius:6px;transition:width .35s}
+.bar b{font-weight:600;text-align:right}
+h2{font:700 15px Unbounded,sans-serif;margin:0 0 10px}
+.habit{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.habit:first-of-type{border-top:0}
+.habit input{margin-top:5px;width:18px;height:18px;accent-color:var(--teal)}
+.habit.badh input{accent-color:var(--bad)}
+.habit small{display:block;color:var(--mute);font-size:13px}
+.pts{margin-left:auto;font-weight:600;font-size:14px;white-space:nowrap;color:var(--teal)}
+.badh .pts{color:var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button{font:600 15px Onest,sans-serif;border:0;border-radius:12px;padding:11px 18px;background:var(--teal);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hist{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.dot{width:26px;height:26px;border-radius:8px;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--ink)}
+.full{grid-column:1/-1}
+</style>
+</head>
+<body>
+<main>
+<h1>Баг</h1>
+<p class="lead">Цифровой питомец, который растёт из твоих привычек в коде. Отмечай, как прошёл день, и смотри, кем он станет.</p>
+<div class="grid">
+  <section class="card" aria-live="polite">
+    <p class="stage" id="stage"></p>
+    <p class="name" id="title"></p>
+    <svg class="pet" id="pet" viewBox="0 0 240 220" role="img" aria-label="Питомец Баг"></svg>
+    <p class="say" id="say"></p>
+    <div class="bars" id="bars"></div>
+  </section>
+  <section class="card">
+    <h2>Что получилось сегодня</h2>
+    <div id="good"></div>
+    <h2 style="margin-top:16px">Что подкачало</h2>
+    <div id="bad"></div>
+    <div class="row">
+      <button id="close">Закрыть день</button>
+      <button class="ghost" id="reset">Начать заново</button>
+    </div>
+  </section>
+  <section class="card full">
+    <h2>Последние 7 дней</h2>
+    <div class="hist" id="hist"></div>
+    <p class="lead" style="margin:10px 0 0;font-size:14px" id="meta"></p>
+  </section>
+</div>
+</main>
+<script>
+const GOOD=[
+ {id:'commit',t:'Маленькие коммиты',d:'Атомарные, с понятным сообщением',xp:12,tr:'glow'},
+ {id:'tests',t:'Написал тесты',d:'Хотя бы на новую логику',xp:15,tr:'shell'},
+ {id:'review',t:'Сделал код-ревью',d:'Чужой код или свой перед PR',xp:10,tr:'ant'},
+ {id:'refactor',t:'Почистил код',d:'Удалил мёртвое, упростил',xp:8,tr:'glow'},
+ {id:'docs',t:'Описал решение',d:'README, комментарий, заметка',xp:6,tr:'ant'},
+ {id:'break',t:'Делал перерывы',d:'Вставал, пил воду, смотрел вдаль',xp:6,tr:'energy'}];
+const BAD=[
+ {id:'night',t:'Кодил после полуночи',d:'Сон дороже фичи',xp:-10,tr:'energy',w:2},
+ {id:'skip',t:'Пропустил тесты на важном',d:'«Потом допишу»',xp:-8,tr:'shell',w:1},
+ {id:'mega',t:'Гигантский коммит',d:'Всё сразу в одном',xp:-6,tr:'glow',w:1}];
+const STAGES=[{n:'Яйцо',s:'Нулевой коммит',at:0},{n:'Личинка',s:'Мелкий баг',at:40},{n:'Жук',s:'Стабильный билд',at:120},{n:'Светляк',s:'Релиз',at:260}];
+const KEY='bug-pet-v1';
+let S={xp:0,days:[],good:[],bad:[]};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const tg=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.platform!=='unknown'?Telegram.WebApp:null;
+const save=()=>{const v=JSON.stringify(S);try{localStorage.setItem(KEY,v)}catch(e){}try{tg&&tg.CloudStorage.setItem(KEY,v)}catch(e){}};
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dayXp=(g,b)=>Math.max(0,g.reduce((s,id)=>s+GOOD.find(h=>h.id===id).xp,0)+b.reduce((s,id)=>s+BAD.find(h=>h.id===id).xp,0));
+
+function traits(){
+  const all=S.days.slice(-6).concat([{good:S.good,bad:S.bad}]);
+  const net={glow:0,shell:0,ant:0,energy:0};
+  all.forEach(d=>{
+    d.good.forEach(id=>net[GOOD.find(h=>h.id===id).tr]+=1);
+    d.bad.forEach(id=>{const h=BAD.find(x=>x.id===id);net[h.tr]-=h.w});
+  });
+  const f=k=>clamp(Math.round(35+net[k]*9),0,100);
+  return {glow:f('glow'),shell:f('shell'),ant:f('ant'),energy:f('energy')};
+}
+function stageOf(xp){let i=0;STAGES.forEach((s,k)=>{if(xp>=s.at)i=k});return i}
+
+function art(st,p,T){
+  const g=T.glow/100,ant=10+T.ant*.5,tired=T.energy<35;
+  const eye=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x+1}" cy="${y+1}" r="${r*.5}" fill="#1f1b33"/>`+(tired?`<path d="M${x-r} ${y-r}h${2*r}v${r*1.1}h-${2*r}z" fill="var(--body)"/>`:'');
+  let h='<ellipse cx="120" cy="196" rx="70" ry="9" fill="var(--line)"/>';
+  if(st===0){
+    h+=`<ellipse cx="120" cy="128" rx="50" ry="64" fill="var(--card)" stroke="var(--body)" stroke-width="4"/>`
+      +[[100,100],[140,120],[108,152],[134,160]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="var(--teal)" opacity=".5"/>`).join('');
+    if(p>.4)h+=`<path d="M92 112l12 10 10-12 12 12 10-10 12 10" fill="none" stroke="var(--body)" stroke-width="3"/>`;
+    if(p>.75)h+=`<circle cx="120" cy="126" r="9" fill="var(--amber)" opacity=".8"/>`;
+  }else if(st===1){
+    [[60,166,20],[92,168,22],[126,166,24]].forEach(([x,y,r],i)=>h+=`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--body)" stroke="var(--shell)" stroke-width="${T.shell/25}"/>`);
+    h+=`<circle cx="164" cy="150" r="30" fill="var(--body)"/>`+eye(155,146,7)+eye(176,146,7)
+      +`<path d="M156 144v-${ant}M174 144v-${ant}" stroke="var(--body)" stroke-width="3" stroke-linecap="round" transform="translate(0 -22)"/>`;
+  }else{
+    if(st===3)h+=`<g opacity=".45"><ellipse cx="68" cy="120" rx="30" ry="56" fill="var(--amber)" transform="rotate(-24 68 120)"/><ellipse cx="172" cy="120" rx="30" ry="56" fill="var(--amber)" transform="rotate(24 172 120)"/></g>`;
+    const gr=14+g*34;
+    h+=`<circle cx="120" cy="176" r="${gr}" fill="var(--amber)" opacity="${.18+g*.5}"/><ellipse cx="120" cy="170" rx="24" ry="17" fill="var(--amber)" opacity="${.55+g*.45}"/>`;
+    for(let i=0;i<3;i++){const y=130+i*18;h+=`<path d="M70 ${y}l-22 12M170 ${y}l22 12" stroke="var(--body)" stroke-width="5" stroke-linecap="round"/>`}
+    h+=`<ellipse cx="120" cy="130" rx="58" ry="50" fill="var(--shell)" stroke="var(--body)" stroke-width="${2+T.shell/18}"/><path d="M120 82v96" stroke="var(--body)" stroke-width="3"/>`;
+    const n=Math.round(T.shell/20);for(let i=0;i<n;i++){const a=i%2?1:-1,y=110+Math.floor(i/2)*20;h+=`<circle cx="${120+a*28}" cy="${y}" r="6" fill="var(--card)" opacity=".7"/>`}
+    h+=`<circle cx="120" cy="82" r="28" fill="var(--body)"/>`+eye(109,80,7)+eye(131,80,7)
+      +`<path d="M111 58q-${ant} -${ant*1.4} -${ant*1.4} -${ant*1.2}M129 58q${ant} -${ant*1.4} ${ant*1.4} -${ant*1.2}" fill="none" stroke="var(--body)" stroke-width="3.5" stroke-linecap="round"/>`
+      +`<path d="M112 94q8 ${tired?-4:6} 16 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
+  }
+  return h;
+}
+function say(T,st){
+  if(st===0)return 'Баг ещё в яйце. Закрой первый день — скорлупа треснет.';
+  if(T.energy<35)return 'Баг зевает: слишком мало перерывов или поздние сессии. Ляг пораньше.';
+  if(T.shell<35)return 'Панцирь тонкий. Пара тестов — и он станет крепче.';
+  if(T.glow>70)return 'Фонарик горит ярко: маленькие коммиты и чистый код работают.';
+  if(T.ant>70)return 'Усики длинные — он ловит каждое замечание из ревью.';
+  return 'Баг доволен, но может больше. Выбери привычку, которую хочешь усилить.';
+}
+function render(){
+  const tx=dayXp(S.good,S.bad),total=S.xp+tx,st=stageOf(total),T=traits();
+  const cur=STAGES[st],nxt=STAGES[st+1],p=nxt?(total-cur.at)/(nxt.at-cur.at):1;
+  $('stage').textContent=`Стадия ${st+1} из 4 · ${cur.n}`.replace(' · ',', ');
+  $('title').textContent=cur.s;
+  const pet=$('pet');pet.innerHTML=`<g class="bob" style="--spd:${(1.6+(100-T.energy)/40).toFixed(1)}s">${art(st,p,T)}</g>`;
+  $('say').textContent=say(T,st);
+  const rows=[['Опыт',nxt?clamp(Math.round(p*100),0,100):100,nxt?`${total}/${nxt.at}`:'макс.'],['Свечение',T.glow],['Панцирь',T.shell],['Усики',T.ant],['Энергия',T.energy]];
+  $('bars').innerHTML=rows.map(r=>`<div class="bar"><span>${r[0]}</span><div class="track"><div class="fill" style="width:${r[1]}%"></div></div><b>${r[2]||r[1]}</b></div>`).join('');
+  $('meta').textContent=`Опыт за сегодня: ${tx>=0?'+':''}${tx}. Закрытых дней: ${S.days.length}. Показатели считаются по последним 7 дням.`;
+  const last=S.days.slice(-7);
+  $('hist').innerHTML=last.length?last.map((d,i)=>`<div class="dot" title="Опыт ${d.xp}" style="opacity:${.35+Math.min(d.xp,40)/62}">${d.xp}</div>`).join(''):'<span class="lead" style="margin:0;font-size:14px">Пока пусто — закрой первый день.</span>';
+}
+function list(el,arr,key,cls){
+  $(el).innerHTML=arr.map(h=>`<label class="habit ${cls}"><input type="checkbox" data-k="${key}" value="${h.id}" ${S[key].includes(h.id)?'checked':''}><span>${h.t}<small>${h.d}</small></span><span class="pts">${h.xp>0?'+':''}${h.xp}</span></label>`).join('');
+}
+list('good',GOOD,'good','');list('bad',BAD,'bad','badh');
+document.addEventListener('change',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  S[k]=[...document.querySelectorAll(`input[data-k="${k}"]:checked`)].map(i=>i.value);
+  save();render();
+});
+const closeDay=$('close').onclick=()=>{
+  if(!S.good.length&&!S.bad.length)return;
+  const x=dayXp(S.good,S.bad);
+  S.days.push({good:S.good,bad:S.bad,xp:x});S.xp+=x;S.good=[];S.bad=[];
+  save();list('good',GOOD,'good','');list('bad',BAD,'bad','badh');render();
+};
+$('reset').onclick=()=>{if(confirm('Сбросить питомца и всю историю?')){S={xp:0,days:[],good:[],bad:[]};save();list('good',GOOD,'good','');list('bad',BAD,'bad','badh');render()}};
+if(tg){
+ tg.ready();tg.expand();
+ const P=tg.themeParams,r=document.documentElement.style,m={bg_color:'--bg',secondary_bg_color:'--card',text_color:'--ink',hint_color:'--mute',button_color:'--teal'};
+ for(const k in m)if(P[k])r.setProperty(m[k],P[k]);
+ r.setProperty('--line','color-mix(in srgb,var(--ink) 16%,transparent)');
+ r.colorScheme=tg.colorScheme;
+ $('close').style.display='none';
+ tg.MainButton.setText('Закрыть день').show().onClick(()=>{const n=S.days.length;closeDay();if(S.days.length>n)tg.HapticFeedback.notificationOccurred('success')});
+ tg.CloudStorage.getItem(KEY,(e,v)=>{if(e||!v)return;try{S=Object.assign(S,JSON.parse(v));list('good',GOOD,'good','');list('bad',BAD,'bad','badh');render()}catch(x){}});
+}
+render();
+</script>
+</body>
+</html>
